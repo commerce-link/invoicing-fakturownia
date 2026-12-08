@@ -24,7 +24,11 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
     private final String departmentId;
 
     public FakturowniaInvoicingProvider(String apiUrl, String apiKey, String departmentId) {
-        this.httpClient = new FakturowniaHttpClient(apiUrl);
+        this(new FakturowniaHttpClient(apiUrl), apiKey, departmentId);
+    }
+
+    FakturowniaInvoicingProvider(FakturowniaHttpClient httpClient, String apiKey, String departmentId) {
+        this.httpClient = httpClient;
         this.apiKey = apiKey;
         this.departmentId = departmentId;
     }
@@ -163,10 +167,26 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
         if (invoices == null || invoices.isEmpty()) {
             return List.of();
         }
-        return invoices.stream()
-                .filter(inv -> orderId.equals(inv.getOid()))
-                .map(inv -> toInvoice(inv, invoiceType))
-                .toList();
+        List<Invoice> matching = new ArrayList<>();
+        for (GetInvoiceResult inv : invoices) {
+            if (orderId.equals(inv.getOid())) {
+                matching.add(toInvoice(inv, invoiceType));
+            } else if (invoiceType == InvoiceDirection.Purchase && isBlank(inv.getOid())) {
+                receivedWithOrderNumber(inv, orderId).ifPresent(matching::add);
+            }
+        }
+        return matching;
+    }
+
+    // A cost invoice received from KSeF has no oid: its order numbers are in transaction_orders, which the search
+    // goes by but the list leaves out, so the invoice has to be read by its id.
+    private Optional<Invoice> receivedWithOrderNumber(GetInvoiceResult listed, String orderId) {
+        String url = String.format("/invoices/%s.json?api_token=%s", listed.getId(), apiKey);
+        GetInvoiceResult invoice = httpClient.fetch(url, GetInvoiceResult.class);
+        if (invoice == null || !invoice.getTransactionOrderNumbers().contains(orderId)) {
+            return Optional.empty();
+        }
+        return Optional.of(toInvoice(invoice, InvoiceDirection.Purchase, orderId));
     }
 
     @Override
@@ -176,6 +196,10 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
     }
 
     private Invoice toInvoice(GetInvoiceResult i, InvoiceDirection type) {
+        return toInvoice(i, type, i.getOid());
+    }
+
+    private Invoice toInvoice(GetInvoiceResult i, InvoiceDirection type, String orderId) {
 
         double exchangeRate = i.getExchangeRate() > 0 ? i.getExchangeRate() : 1.0;
         String currency = i.getCurrency();
@@ -184,7 +208,7 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
         return new Invoice(
                 String.valueOf(i.getId()),
                 i.getNumber(),
-                i.getOid(),
+                orderId,
                 new Price(i.getPriceNet(), i.getPriceGross(), currency),
                 i.getViewUrl(),
                 currency,

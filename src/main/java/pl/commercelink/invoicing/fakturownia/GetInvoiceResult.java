@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Objects;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 class GetInvoiceResult {
@@ -431,6 +432,9 @@ class GetInvoiceResult {
     @JsonProperty("gov_id")
     private String govId;
 
+    @JsonProperty("transaction_orders")
+    private List<TransactionOrder> transactionOrders;
+
     @JsonProperty("gov_kind")
     private String govKind;
 
@@ -551,6 +555,16 @@ class GetInvoiceResult {
         return oid;
     }
 
+    List<String> getTransactionOrderNumbers() {
+        if (transactionOrders == null) {
+            return List.of();
+        }
+        return transactionOrders.stream()
+                .map(order -> order.orderNumber)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
     String getViewUrl() {
         return viewUrl;
     }
@@ -620,6 +634,13 @@ class GetInvoiceResult {
 
     String getSellerCountry() {
         return sellerCountry;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class TransactionOrder {
+
+        @JsonProperty("order_number")
+        private String orderNumber;
     }
 
 }
