@@ -24,11 +24,7 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
     private final String departmentId;
 
     public FakturowniaInvoicingProvider(String apiUrl, String apiKey, String departmentId) {
-        this(new FakturowniaHttpClient(apiUrl), apiKey, departmentId);
-    }
-
-    FakturowniaInvoicingProvider(FakturowniaHttpClient httpClient, String apiKey, String departmentId) {
-        this.httpClient = httpClient;
+        this.httpClient = new FakturowniaHttpClient(apiUrl);
         this.apiKey = apiKey;
         this.departmentId = departmentId;
     }
