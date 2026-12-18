@@ -1,5 +1,6 @@
 package pl.commercelink.invoicing.fakturownia;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
@@ -86,6 +87,26 @@ class CreateInvoiceRequest {
 
     @JsonProperty("positions")
     private List<CreateInvoicePositionRequest> positions;
+
+    // the three fields of an invoice issued to a receipt; left out of every other invoice
+    @JsonProperty("from_invoice_id")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Long fromInvoiceId;
+
+    @JsonProperty("additional_params")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String additionalParams;
+
+    @JsonProperty("exclude_from_stock_level")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Boolean excludeFromStockLevel;
+
+    void issueToReceipt(long receiptId) {
+        this.fromInvoiceId = receiptId;
+        this.additionalParams = "for_receipt";
+        // the receipt already took the goods off the stock
+        this.excludeFromStockLevel = true;
+    }
 
     void setNumber(String number) {
         this.number = number;
