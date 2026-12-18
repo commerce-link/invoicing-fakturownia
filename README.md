@@ -2,7 +2,7 @@
 
 [Fakturownia](https://fakturownia.pl) implementation of the [invoicing-api](https://github.com/commerce-link/invoicing-api) provider interface.
 
-Supports creating standard, proforma, advance, and final invoices, fetching invoices and PDFs, and looking up billing parties and cost centers via the Fakturownia REST API.
+Supports creating standard, proforma, advance, and final invoices, issuing an invoice to an existing receipt, fetching invoices and PDFs, and looking up billing parties and cost centers via the Fakturownia REST API.
 
 ## Provider Discovery
 
