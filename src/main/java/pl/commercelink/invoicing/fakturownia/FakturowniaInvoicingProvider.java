@@ -162,7 +162,7 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
         }
     }
 
-    // the oid filter matches more than the exact value, and two receipts under one key cannot be told apart
+    // the answer is checked again here rather than trusted, and two receipts under one key cannot be told apart
     private Optional<GetInvoiceResult> findReceiptByKey(String key) {
         String url = String.format("/invoices.json?api_token=%s&kind=%s&period=all&per_page=100&oid=%s",
                 apiKey, KIND_RECEIPT, URLEncoder.encode(key, StandardCharsets.UTF_8));
