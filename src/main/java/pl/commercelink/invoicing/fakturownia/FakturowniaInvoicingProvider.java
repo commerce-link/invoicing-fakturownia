@@ -168,10 +168,7 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
         String url = String.format("/invoices.json?api_token=%s&kind=%s&period=all&per_page=100&oid=%s",
                 apiKey, KIND_RECEIPT, URLEncoder.encode(key, StandardCharsets.UTF_8));
         List<GetInvoiceResult> listed = httpClient.fetchList(url, GetInvoiceResult.class);
-        if (listed == null) {
-            return Optional.empty();
-        }
-        List<GetInvoiceResult> matching = listed.stream()
+        List<GetInvoiceResult> matching = listed == null ? List.of() : listed.stream()
                 .filter(r -> KIND_RECEIPT.equals(r.getKind()))
                 .filter(r -> key.equals(r.getOid()))
                 .toList();
