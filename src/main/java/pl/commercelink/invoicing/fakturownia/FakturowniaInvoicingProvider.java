@@ -21,6 +21,7 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
     private static final String APPROVAL_RECEIVED = "received";
     private static final String APPROVAL_ACCEPTED = "accepted";
     private static final String KIND_RECEIPT = "receipt";
+    private static final System.Logger LOG = System.getLogger(FakturowniaInvoicingProvider.class.getName());
 
     private final FakturowniaHttpClient httpClient;
     private final String apiKey;
@@ -174,7 +175,14 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
                 .filter(r -> KIND_RECEIPT.equals(r.getKind()))
                 .filter(r -> key.equals(r.getOid()))
                 .toList();
-        return matching.size() == 1 ? Optional.of(matching.getFirst()) : Optional.empty();
+        if (matching.size() != 1) {
+            // the invoice is still issued, only unlinked: without this line nothing would say why the sale counts twice
+            LOG.log(System.Logger.Level.WARNING,
+                    "Invoice not linked to its receipt: {0} receipts found under key {1}; only the receipt number is named on it",
+                    matching.size(), key);
+            return Optional.empty();
+        }
+        return Optional.of(matching.getFirst());
     }
 
     @Override
