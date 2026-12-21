@@ -3,6 +3,8 @@ package pl.commercelink.invoicing.fakturownia;
 import pl.commercelink.invoicing.api.InvoicingProvider;
 import pl.commercelink.invoicing.api.*;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -18,6 +20,8 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
     // the approval of a cost invoice is its own field, next to the payment status
     private static final String APPROVAL_RECEIVED = "received";
     private static final String APPROVAL_ACCEPTED = "accepted";
+    private static final String KIND_RECEIPT = "receipt";
+    private static final System.Logger LOG = System.getLogger(FakturowniaInvoicingProvider.class.getName());
 
     private final FakturowniaHttpClient httpClient;
     private final String apiKey;
@@ -91,6 +95,10 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
         invoice.setPaymentTo(LocalDate.now().plusDays(request.paymentTerms()).toString());
         invoice.setDescription(request.description());
 
+        if (request.isIssuedToReceipt()) {
+            issueToReceipt(invoice, request);
+        }
+
         if (invoiceKind != InvoiceKind.Estimate) {
             invoice.setPaid(request.paidAmount());
         }
@@ -139,6 +147,39 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
         GetInvoiceResult result = httpClient.post("/invoices.json", new CreateInvoiceRequestWrapper(apiKey, request.send(), invoice), GetInvoiceResult.class);
 
         return toInvoice(result, InvoiceDirection.Sale);
+    }
+
+    // An e-receipt held on this account links the invoice to it, so the sale is not counted twice. Any other receipt
+    // (a cash register outside Fakturownia, another account) is only named on the invoice: its number alone could
+    // belong to another sale's receipt here.
+    private void issueToReceipt(CreateInvoiceRequest invoice, InvoiceRequest request) {
+        ReceiptReference receipt = request.receipt();
+        Optional<GetInvoiceResult> found = receipt.hasKey() ? findReceiptByKey(receipt.key()) : Optional.empty();
+        if (found.isPresent()) {
+            invoice.issueToReceipt(found.get().getId());
+        } else if (receipt.hasNumber()) {
+            String note = "Do paragonu nr " + receipt.number();
+            invoice.setDescription(isBlank(request.description()) ? note : request.description() + "\n" + note);
+        }
+    }
+
+    // the answer is checked again here rather than trusted, and two receipts under one key cannot be told apart
+    private Optional<GetInvoiceResult> findReceiptByKey(String key) {
+        String url = String.format("/invoices.json?api_token=%s&kind=%s&period=all&per_page=100&oid=%s",
+                apiKey, KIND_RECEIPT, URLEncoder.encode(key, StandardCharsets.UTF_8));
+        List<GetInvoiceResult> listed = httpClient.fetchList(url, GetInvoiceResult.class);
+        List<GetInvoiceResult> matching = listed == null ? List.of() : listed.stream()
+                .filter(r -> KIND_RECEIPT.equals(r.getKind()))
+                .filter(r -> key.equals(r.getOid()))
+                .toList();
+        if (matching.size() != 1) {
+            // the invoice is still issued, only unlinked: without this line nothing would say why the sale counts twice
+            LOG.log(System.Logger.Level.WARNING,
+                    "Invoice not linked to its receipt: {0} receipts found under key {1}; only the receipt number is named on it",
+                    matching.size(), key);
+            return Optional.empty();
+        }
+        return Optional.of(matching.getFirst());
     }
 
     @Override

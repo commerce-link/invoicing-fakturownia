@@ -503,6 +503,10 @@ class GetInvoiceResult {
         return number;
     }
 
+    String getKind() {
+        return kind;
+    }
+
     String getSellDate() {
         return sellDate;
     }
