@@ -60,6 +60,14 @@ class FakturowniaInvoicingProviderTest {
     }
 
     @Test
+    void missingOrderNumberFindsNothingWithoutAsking() {
+        // when / then
+        assertThat(provider.fetchInvoicesByOrderId(null, InvoiceDirection.Purchase)).isEmpty();
+        assertThat(provider.fetchInvoicesByOrderId(" ", InvoiceDirection.Purchase)).isEmpty();
+        assertThat(api.requests()).isEmpty();
+    }
+
+    @Test
     void unknownInvoiceIdAnswersNull() {
         // given
         api.answers(404, "{\"status\":404,\"error\":\"Not Found\"}");

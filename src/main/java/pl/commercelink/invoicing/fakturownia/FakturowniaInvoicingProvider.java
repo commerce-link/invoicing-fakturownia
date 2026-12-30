@@ -200,6 +200,9 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
 
     @Override
     public List<Invoice> fetchInvoicesByOrderId(String orderId, InvoiceDirection invoiceType) {
+        if (isBlank(orderId)) {
+            return List.of();
+        }
         String url = invoiceType == InvoiceDirection.Sale
                 ? String.format("/invoices.json?query=%s", encoded(orderId))
                 : String.format("/invoices.json?income=no&query=%s", encoded(orderId));
