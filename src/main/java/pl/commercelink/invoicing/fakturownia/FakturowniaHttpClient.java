@@ -19,9 +19,11 @@ class FakturowniaHttpClient {
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
     private final String baseUrl;
+    private final String apiToken;
 
-    FakturowniaHttpClient(String baseUrl) {
+    FakturowniaHttpClient(String baseUrl, String apiToken) {
         this.baseUrl = baseUrl;
+        this.apiToken = apiToken;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
                 .build();
@@ -32,10 +34,7 @@ class FakturowniaHttpClient {
     <T> T post(String endpoint, Object body, Class<T> responseType) {
         try {
             String json = objectMapper.writeValueAsString(body);
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(baseUrl + endpoint))
-                    .timeout(REQUEST_TIMEOUT)
-                    .header("Accept", "application/json")
+            HttpRequest request = request(endpoint)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json))
                     .build();
@@ -47,10 +46,7 @@ class FakturowniaHttpClient {
 
     void post(String endpoint) {
         try {
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(baseUrl + endpoint))
-                    .timeout(REQUEST_TIMEOUT)
-                    .header("Accept", "application/json")
+            HttpRequest request = request(endpoint)
                     .POST(HttpRequest.BodyPublishers.noBody())
                     .build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
@@ -64,10 +60,7 @@ class FakturowniaHttpClient {
 
     <T> T fetch(String endpoint, Class<T> responseType) {
         try {
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(baseUrl + endpoint))
-                    .timeout(REQUEST_TIMEOUT)
-                    .header("Accept", "application/json")
+            HttpRequest request = request(endpoint)
                     .GET()
                     .build();
             if (responseType == byte[].class) {
@@ -85,10 +78,7 @@ class FakturowniaHttpClient {
 
     <T> List<T> fetchList(String endpoint, Class<T> elementType) {
         try {
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(baseUrl + endpoint))
-                    .timeout(REQUEST_TIMEOUT)
-                    .header("Accept", "application/json")
+            HttpRequest request = request(endpoint)
                     .GET()
                     .build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
@@ -100,6 +90,15 @@ class FakturowniaHttpClient {
         } catch (IOException | InterruptedException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    // the token stays out of the address: addresses end up in logs and in exception messages
+    private HttpRequest.Builder request(String endpoint) {
+        return HttpRequest.newBuilder()
+                .uri(URI.create(baseUrl + endpoint))
+                .timeout(REQUEST_TIMEOUT)
+                .header("Accept", "application/json")
+                .header("Authorization", "Bearer " + apiToken);
     }
 
     private <T> T executeRequest(Class<T> responseType, HttpRequest request) throws IOException, InterruptedException {

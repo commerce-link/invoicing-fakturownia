@@ -28,7 +28,7 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
     private final String departmentId;
 
     public FakturowniaInvoicingProvider(String apiUrl, String apiKey, String departmentId) {
-        this.httpClient = new FakturowniaHttpClient(apiUrl);
+        this.httpClient = new FakturowniaHttpClient(apiUrl, apiKey);
         this.apiKey = apiKey;
         this.departmentId = departmentId;
     }
@@ -165,8 +165,8 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
 
     // the answer is checked again here rather than trusted, and two receipts under one key cannot be told apart
     private Optional<GetInvoiceResult> findReceiptByKey(String key) {
-        String url = String.format("/invoices.json?api_token=%s&kind=%s&period=all&per_page=100&oid=%s",
-                apiKey, KIND_RECEIPT, URLEncoder.encode(key, StandardCharsets.UTF_8));
+        String url = String.format("/invoices.json?kind=%s&period=all&per_page=100&oid=%s",
+                KIND_RECEIPT, URLEncoder.encode(key, StandardCharsets.UTF_8));
         List<GetInvoiceResult> listed = httpClient.fetchList(url, GetInvoiceResult.class);
         List<GetInvoiceResult> matching = listed == null ? List.of() : listed.stream()
                 .filter(r -> KIND_RECEIPT.equals(r.getKind()))
@@ -184,13 +184,13 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
 
     @Override
     public Invoice fetchInvoiceById(String invoiceId, InvoiceDirection invoiceType) {
-        String url = String.format("/invoices/%s.json?api_token=%s", invoiceId, apiKey);
+        String url = String.format("/invoices/%s.json", invoiceId);
         GetInvoiceResult result = httpClient.fetch(url, GetInvoiceResult.class);
         return result != null ? toInvoice(result, invoiceType) : null;
     }
 
     private GetInvoiceResult fetchInvoiceResultByNumber(String invoiceNumber) {
-        String url = String.format("/invoices.json?api_token=%s&query=%s", apiKey, invoiceNumber);
+        String url = String.format("/invoices.json?query=%s", invoiceNumber);
         List<GetInvoiceResult> invoices = httpClient.fetchList(url, GetInvoiceResult.class);
         return (invoices != null && !invoices.isEmpty()) ? invoices.getFirst() : null;
     }
@@ -198,8 +198,8 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
     @Override
     public List<Invoice> fetchInvoicesByOrderId(String orderId, InvoiceDirection invoiceType) {
         String url = invoiceType == InvoiceDirection.Sale
-                ? String.format("/invoices.json?api_token=%s&query=%s", apiKey, orderId)
-                : String.format("/invoices.json?api_token=%s&income=no&query=%s", apiKey, orderId);
+                ? String.format("/invoices.json?query=%s", orderId)
+                : String.format("/invoices.json?income=no&query=%s", orderId);
         List<GetInvoiceResult> invoices = httpClient.fetchList(url, GetInvoiceResult.class);
         if (invoices == null || invoices.isEmpty()) {
             return List.of();
@@ -218,7 +218,7 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
     // A cost invoice received from KSeF has no oid: its order numbers are in transaction_orders, which the search
     // goes by but the list leaves out, so the invoice has to be read by its id.
     private Optional<Invoice> receivedWithOrderNumber(GetInvoiceResult listed, String orderId) {
-        String url = String.format("/invoices/%s.json?api_token=%s", listed.getId(), apiKey);
+        String url = String.format("/invoices/%s.json", listed.getId());
         GetInvoiceResult invoice = httpClient.fetch(url, GetInvoiceResult.class);
         if (invoice == null || !invoice.getTransactionOrderNumbers().contains(orderId)) {
             return Optional.empty();
@@ -229,7 +229,7 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
     @Override
     public void approveInvoiceById(String invoiceId, InvoiceDirection direction) {
         // changes the approval only: the payment status of the invoice stays as it is
-        httpClient.post(String.format("/invoices/%s/change_status.json?api_token=%s&status=%s", invoiceId, apiKey, APPROVAL_ACCEPTED));
+        httpClient.post(String.format("/invoices/%s/change_status.json?status=%s", invoiceId, APPROVAL_ACCEPTED));
     }
 
     private Invoice toInvoice(GetInvoiceResult i, InvoiceDirection type) {
@@ -302,7 +302,7 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
 
     @Override
     public byte[] fetchInvoicePdf(String invoiceId) {
-        String endpoint = String.format("/invoices/%s.pdf?api_token=%s", invoiceId, apiKey);
+        String endpoint = String.format("/invoices/%s.pdf", invoiceId);
         return httpClient.fetch(endpoint, byte[].class);
     }
 
@@ -311,7 +311,7 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
         if (costCenterId == null || costCenterId.isEmpty()) {
             return null;
         }
-        String url = String.format("/departments/%s.json?api_token=%s", costCenterId, apiKey);
+        String url = String.format("/departments/%s.json", costCenterId);
         GetDepartmentResult result = httpClient.fetch(url, GetDepartmentResult.class);
         return result != null ? BillingParty.company(
                 String.valueOf(result.getId()),
@@ -330,7 +330,7 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
         if (isBlank(clientId) || !clientId.matches("\\d+")) {
             return null;
         }
-        String url = String.format("/clients/%s.json?api_token=%s", clientId, apiKey);
+        String url = String.format("/clients/%s.json", clientId);
         GetClientResult result = httpClient.fetch(url, GetClientResult.class);
         return result != null ? toBillingParty(result)  : null;
     }
@@ -340,7 +340,7 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
         if (billingPartyShortcut == null || billingPartyShortcut.isEmpty()) {
             return null;
         }
-        String url = String.format("/clients.json?api_token=%s&shortcut=%s", apiKey, billingPartyShortcut);
+        String url = String.format("/clients.json?shortcut=%s", billingPartyShortcut);
         List<GetClientResult> clients = httpClient.fetchList(url, GetClientResult.class);
         if (clients != null && !clients.isEmpty()) {
             return toBillingParty(clients.get(0));
