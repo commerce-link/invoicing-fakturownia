@@ -166,7 +166,7 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
     // the answer is checked again here rather than trusted, and two receipts under one key cannot be told apart
     private Optional<GetInvoiceResult> findReceiptByKey(String key) {
         String url = String.format("/invoices.json?kind=%s&period=all&per_page=100&oid=%s",
-                KIND_RECEIPT, URLEncoder.encode(key, StandardCharsets.UTF_8));
+                KIND_RECEIPT, encoded(key));
         List<GetInvoiceResult> listed = httpClient.fetchList(url, GetInvoiceResult.class);
         List<GetInvoiceResult> matching = listed == null ? List.of() : listed.stream()
                 .filter(r -> KIND_RECEIPT.equals(r.getKind()))
@@ -184,13 +184,16 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
 
     @Override
     public Invoice fetchInvoiceById(String invoiceId, InvoiceDirection invoiceType) {
-        String url = String.format("/invoices/%s.json", invoiceId);
-        GetInvoiceResult result = httpClient.fetch(url, GetInvoiceResult.class);
-        return result != null ? toInvoice(result, invoiceType) : null;
+        if (isBlank(invoiceId) || !invoiceId.matches("\\d+")) {
+            return null;
+        }
+        return httpClient.find(String.format("/invoices/%s.json", invoiceId), GetInvoiceResult.class)
+                .map(result -> toInvoice(result, invoiceType))
+                .orElse(null);
     }
 
     private GetInvoiceResult fetchInvoiceResultByNumber(String invoiceNumber) {
-        String url = String.format("/invoices.json?query=%s", invoiceNumber);
+        String url = String.format("/invoices.json?query=%s", encoded(invoiceNumber));
         List<GetInvoiceResult> invoices = httpClient.fetchList(url, GetInvoiceResult.class);
         return (invoices != null && !invoices.isEmpty()) ? invoices.getFirst() : null;
     }
@@ -198,8 +201,8 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
     @Override
     public List<Invoice> fetchInvoicesByOrderId(String orderId, InvoiceDirection invoiceType) {
         String url = invoiceType == InvoiceDirection.Sale
-                ? String.format("/invoices.json?query=%s", orderId)
-                : String.format("/invoices.json?income=no&query=%s", orderId);
+                ? String.format("/invoices.json?query=%s", encoded(orderId))
+                : String.format("/invoices.json?income=no&query=%s", encoded(orderId));
         List<GetInvoiceResult> invoices = httpClient.fetchList(url, GetInvoiceResult.class);
         if (invoices == null || invoices.isEmpty()) {
             return List.of();
@@ -340,7 +343,7 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
         if (billingPartyShortcut == null || billingPartyShortcut.isEmpty()) {
             return null;
         }
-        String url = String.format("/clients.json?shortcut=%s", billingPartyShortcut);
+        String url = String.format("/clients.json?shortcut=%s", encoded(billingPartyShortcut));
         List<GetClientResult> clients = httpClient.fetchList(url, GetClientResult.class);
         if (clients != null && !clients.isEmpty()) {
             return toBillingParty(clients.get(0));
@@ -361,6 +364,10 @@ public class FakturowniaInvoicingProvider implements InvoicingProvider {
                 result.getTaxNo(),
                 result.getShortcut()
         );
+    }
+
+    private static String encoded(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
     private static boolean isBlank(String s) {

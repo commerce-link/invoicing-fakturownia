@@ -11,6 +11,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 
 class FakturowniaHttpClient {
 
@@ -76,6 +77,22 @@ class FakturowniaHttpClient {
         }
     }
 
+    /** The record at the endpoint, or empty when the API answers that there is none (404). */
+    <T> Optional<T> find(String endpoint, Class<T> responseType) {
+        try {
+            HttpRequest request = request(endpoint)
+                    .GET()
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 404) {
+                return Optional.empty();
+            }
+            return Optional.ofNullable(read(response, responseType));
+        } catch (IOException | InterruptedException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     <T> List<T> fetchList(String endpoint, Class<T> elementType) {
         try {
             HttpRequest request = request(endpoint)
@@ -102,7 +119,10 @@ class FakturowniaHttpClient {
     }
 
     private <T> T executeRequest(Class<T> responseType, HttpRequest request) throws IOException, InterruptedException {
-        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        return read(httpClient.send(request, HttpResponse.BodyHandlers.ofString()), responseType);
+    }
+
+    private <T> T read(HttpResponse<String> response, Class<T> responseType) throws IOException {
         if (response.statusCode() / 100 != 2) {
             throw new RuntimeException("HTTP " + response.statusCode() + ": " + response.body());
         }
